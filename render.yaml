@@ -1,7 +1,6 @@
 services:
   - type: web
     name: traffic-signal-recognition
-    runtime: python
-    plan: free
+    runtime: static
     buildCommand: ""
-    startCommand: python server.py
+    staticPublishPath: ./web  
