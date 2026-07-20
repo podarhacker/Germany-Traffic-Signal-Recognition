@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic Sign Recognition (GTSRB)</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; }
+  #drop { border: 2px dashed #888; border-radius: 8px; padding: 2rem; text-align: center; cursor: pointer; }
+  #drop.hover { border-color: #2a7; }
+  #preview { max-width: 200px; margin-top: 1rem; display: none; border-radius: 6px; }
+  #result { margin-top: 1rem; font-size: 1.1rem; min-height: 1.5rem; }
+  .bar { background: #4c8; height: 8px; border-radius: 4px; transition: width .2s; }
+  ol { padding-left: 1.2rem; color: #666; font-size: .9rem; }
+  .conf { color: #2a7; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Traffic Sign Recognition (GTSRB)</h1>
+<p id="status">Loading model…</p>
+
+<div id="drop">
+  Drop an image here or click to choose
+  <input type="file" id="file" accept="image/*" hidden>
+</div>
+<img id="preview" alt="preview">
+<div id="result"></div>
+<ol id="top5"></ol>
+
+<script>
+const IMG = 32;
+let model, labels;
+
+const statusEl = document.getElementById('status');
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('file');
+const preview = document.getElementById('preview');
+const resultEl = document.getElementById('result');
+const top5El = document.getElementById('top5');
+
+async function init() {
+  labels = await (await fetch('labels.json')).json();
+  model = await tf.loadLayersModel('model/model.json');
+  statusEl.textContent = 'Model ready. Pick a traffic sign image.';
+}
+init().catch(e => statusEl.textContent = 'Load failed: ' + e.message);
+
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('hover'); };
+drop.ondragleave = () => drop.classList.remove('hover');
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove('hover');
+  if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]);
+};
+fileInput.onchange = () => { if (fileInput.files[0]) handle(fileInput.files[0]); };
+
+function handle(file) {
+  const url = URL.createObjectURL(file);
+  preview.src = url;
+  preview.style.display = 'block';
+  preview.onload = () => { predict(preview); URL.revokeObjectURL(url); };
+}
+
+function predict(imgEl) {
+  if (!model) return;
+  const probs = tf.tidy(() => {
+    const x = tf.browser.fromPixels(imgEl)
+      .resizeBilinear([IMG, IMG])
+      .toFloat().div(255).expandDims(0);
+    return model.predict(x).dataSync();
+  });
+  const idx = [...probs.keys()].sort((a, b) => probs[b] - probs[a]);
+  const top = idx[0];
+  resultEl.innerHTML = `<b>${labels[top]}</b> — <span class="conf">${(probs[top]*100).toFixed(1)}%</span>`;
+  top5El.innerHTML = idx.slice(0, 5).map(i =>
+    `<li>${labels[i]} — ${(probs[i]*100).toFixed(1)}%<div class="bar" style="width:${probs[i]*100}%"></div></li>`
+  ).join('');
+}
+</script>
+</body>
+</html>
